@@ -1,16 +1,17 @@
-from connectors.core.connector import Connector, get_logger, ConnectorError
-from .operations import operations, check_health
+from connectors.core.connector import Connector, ConnectorError, get_logger
 
-logger = get_logger('code-runner')
+from .operations import check_health, operations
+
+logger = get_logger("code-runner")
 
 
 class CodeRunner(Connector):
     def execute(self, config, operation, params, **kwargs):
-        logger.info('In execute() Operation:[{}]'.format(operation))
+        logger.info(f"In execute() Operation:[{operation}]")
         op = operations.get(operation, None)
         if not op:
-            logger.error('Unsupported operation [{}]'.format(operation))
-            raise ConnectorError('Unsupported operation: {}'.format(operation))
+            logger.error(f"Unsupported operation [{operation}]")
+            raise ConnectorError(f"Unsupported operation: {operation}")
         return op(config, params)
 
     def check_health(self, config):

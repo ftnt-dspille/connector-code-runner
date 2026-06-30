@@ -27,7 +27,7 @@ import textwrap
 
 from connectors.core.connector import ConnectorError, get_logger
 
-logger = get_logger('code-runner')
+logger = get_logger("code-runner")
 
 
 def _coerce_input(raw):
@@ -42,47 +42,47 @@ def _coerce_input(raw):
             return {}
         try:
             loaded = json.loads(raw)
-            return loaded if isinstance(loaded, dict) else {'input': loaded}
+            return loaded if isinstance(loaded, dict) else {"input": loaded}
         except (ValueError, TypeError):
-            return {'input': raw}
-    return {'input': raw}
+            return {"input": raw}
+    return {"input": raw}
 
 
 def run_python(config, params):
     """Execute the snippet in ``params['code']`` and return its value as ``code_output``."""
-    code = params.get('code') or ''
+    code = params.get("code") or ""
     if not code.strip():
-        raise ConnectorError('No code provided')
-    snippet_params = _coerce_input(params.get('input'))
+        raise ConnectorError("No code provided")
+    snippet_params = _coerce_input(params.get("input"))
 
     # Wrap the user code as a function body so a top-level ``return`` is valid.
-    body = textwrap.indent(code, '    ') or '    pass'
-    source = 'def __snippet__(params, config):\n' + body
+    body = textwrap.indent(code, "    ") or "    pass"
+    source = "def __snippet__(params, config):\n" + body
     namespace = {}
     try:
-        compiled = compile(source, '<code-runner>', 'exec')
+        compiled = compile(source, "<code-runner>", "exec")
         # Full, unrestricted builtins — open()/import/etc. all available.
-        exec(compiled, {'__builtins__': __builtins__}, namespace)  # noqa: S102
-        result = namespace['__snippet__'](snippet_params, config)
+        exec(compiled, {"__builtins__": __builtins__}, namespace)  # noqa: S102
+        result = namespace["__snippet__"](snippet_params, config)
     except ConnectorError:
         raise
     except SyntaxError as e:
-        logger.exception('code-runner snippet has a syntax error')
-        raise ConnectorError('Snippet syntax error: {}'.format(e))
+        logger.exception("code-runner snippet has a syntax error")
+        raise ConnectorError(f"Snippet syntax error: {e}") from e
     except Exception as e:
-        logger.exception('code-runner snippet raised')
-        raise ConnectorError('Snippet execution failed: {}'.format(e))
-    return {'code_output': result}
+        logger.exception("code-runner snippet raised")
+        raise ConnectorError(f"Snippet execution failed: {e}") from e
+    return {"code_output": result}
 
 
 def check_health(config):
     """No external dependency — the connector is healthy if it can run a trivial snippet."""
-    out = run_python(config, {'code': 'return True'})
-    if not out.get('code_output'):
-        raise ConnectorError('Health check failed: snippet did not execute')
+    out = run_python(config, {"code": "return True"})
+    if not out.get("code_output"):
+        raise ConnectorError("Health check failed: snippet did not execute")
     return True
 
 
 operations = {
-    'run_python': run_python,
+    "run_python": run_python,
 }
