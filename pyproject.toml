@@ -4,8 +4,8 @@
 
 [project]
 name = "connector-code-runner"
-version = "1.0.0"
-description = "FortiSOAR Code Runner (Unrestricted) connector — execute Python snippets with no sandbox restrictions."
+version = "1.0.1"
+description = "FortiSOAR Code Runner (Unrestricted) connector -- execute Python snippets with no sandbox restrictions."
 requires-python = ">=3.10"
 license = { text = "MIT" }
 
