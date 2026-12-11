@@ -13,6 +13,7 @@ Usage:
 Run Python is unrestricted; these playbooks are operator-authored samples and the harness sends only
 the fixed test payloads below.
 """
+
 import argparse
 import ipaddress
 import json
@@ -64,8 +65,12 @@ def expected_event(payload, threshold):
     """Independent recomputation of the triage verdict for a valid payload."""
     scores = [float(e["score"]) for e in payload["events"]]
     top = max(payload["events"], key=lambda e: float(e["score"]))
-    return {"max": max(scores), "top": top["name"].strip(), "host": payload["host"].strip().lower(),
-            "escalate": max(scores) >= threshold}
+    return {
+        "max": max(scores),
+        "top": top["name"].strip(),
+        "host": payload["host"].strip().lower(),
+        "escalate": max(scores) >= threshold,
+    }
 
 
 def classify(text):
@@ -105,11 +110,15 @@ def classify(text):
 # Cases
 # ---------------------------------------------------------------------------------------
 
+
 def c_triage_escalate(c):
     eid = f"e2e-{uuid.uuid4().hex[:10]}"
-    payload = {"id": eid, "source": " EDR ", "host": " WS-42 ",
-               "events": [{"name": "powershell beacon", "score": 12},
-                          {"name": "credential dump", "score": 91}]}
+    payload = {
+        "id": eid,
+        "source": " EDR ",
+        "host": " WS-42 ",
+        "events": [{"name": "powershell beacon", "score": 12}, {"name": "credential dump", "score": 91}],
+    }
     exp = expected_event(payload, 70)
     r, s = c.run("Triage: Validate, Score and Escalate Event", payload=json.dumps(payload), escalate_score=70)
     t = text_of(s)
@@ -127,8 +136,12 @@ def c_triage_escalate(c):
 
 def c_triage_record(c):
     eid = f"e2e-{uuid.uuid4().hex[:10]}"
-    payload = {"id": eid, "source": "sensor", "host": "ws-7",
-               "events": [{"name": "port scan", "score": 12}, {"name": "login anomaly", "score": 40}]}
+    payload = {
+        "id": eid,
+        "source": "sensor",
+        "host": "ws-7",
+        "events": [{"name": "port scan", "score": 12}, {"name": "login anomaly", "score": 40}],
+    }
     exp = expected_event(payload, 70)
     r, s = c.run("Triage: Validate, Score and Escalate Event", payload=json.dumps(payload), escalate_score=70)
     t = text_of(s)
@@ -141,13 +154,19 @@ def c_triage_record(c):
 
 def c_triage_rejected(c):
     eid = f"e2e-{uuid.uuid4().hex[:10]}"
-    payload = {"id": eid, "source": "sensor", "host": "ws-9",
-               "events": [{"name": "ok", "score": 5}, {"name": "bad", "score": 150}]}
+    payload = {
+        "id": eid,
+        "source": "sensor",
+        "host": "ws-9",
+        "events": [{"name": "ok", "score": 5}, {"name": "bad", "score": 150}],
+    }
     r, s = c.run("Triage: Validate, Score and Escalate Event", payload=json.dumps(payload), escalate_score=70)
     t = text_of(s)
     check(r.status == "finished", f"run {r.pk} {r.status}: {t[:300]}")
-    check(t.startswith("REJECTED") and "events[1].score must be a number from 0 to 100" in t,
-          f"expected score-range rejection: {t[:300]}")
+    check(
+        t.startswith("REJECTED") and "events[1].score must be a number from 0 to 100" in t,
+        f"expected score-range rejection: {t[:300]}",
+    )
     check(not c.alerts_with_source(f"code-runner-triage-{eid}"), "a rejected event created an alert")
     return "score 150 rejected with the exact problem, no alert"
 
@@ -160,8 +179,11 @@ def c_triage_not_json(c):
     return "non-JSON payload rejected at validation"
 
 
-INDICATORS = ("8.8.8.8\n192.0.2.5\nexample-bad.test\nhttps://example-bad.test/x\n"
-              + "ab" * 32 + "\n8.8.8.8\n# comment\n")
+INDICATORS = (
+    "8.8.8.8\n192.0.2.5\nexample-bad.test\nhttps://example-bad.test/x\n"
+    + "ab" * 32
+    + "\n8.8.8.8\n# comment\n"
+)
 
 
 def c_enrich_block(c):
@@ -171,8 +193,10 @@ def c_enrich_block(c):
     t = text_of(s)
     check(r.status == "finished", f"run {r.pk} {r.status}: {t[:300]}")
     check(t.startswith("BLOCK CANDIDATES"), f"expected block list: {t[:300]}")
-    check(f"{len(block)} of {exp['total']} unique indicators ({exp['dups']} duplicates dropped)" in t,
-          f"counts differ from recomputed {len(block)}/{exp['total']}/{exp['dups']}: {t[:300]}")
+    check(
+        f"{len(block)} of {exp['total']} unique indicators ({exp['dups']} duplicates dropped)" in t,
+        f"counts differ from recomputed {len(block)}/{exp['total']}/{exp['dups']}: {t[:300]}",
+    )
     check(", ".join(block) in t, f"block list differs from recomputed {block}: {t[:300]}")
     check(f"Review by hand: {len(exp['review'])} item(s)" in t, f"review count differs: {t[:300]}")
     return f"block {len(block)} and review {len(exp['review'])} match the independent classification"
@@ -184,8 +208,10 @@ def c_enrich_nothing(c):
     r, s = c.run("Enrich: Classify and Prioritise Indicators", indicators=text)
     t = text_of(s)
     check(r.status == "finished", f"run {r.pk} {r.status}: {t[:300]}")
-    check(t.startswith("NOTHING TO BLOCK") and f"{exp['total']} unique indicators" in t,
-          f"expected nothing-to-block: {t[:300]}")
+    check(
+        t.startswith("NOTHING TO BLOCK") and f"{exp['total']} unique indicators" in t,
+        f"expected nothing-to-block: {t[:300]}",
+    )
     return "private IP and URL only: nothing to block, both kept for review"
 
 
@@ -218,8 +244,10 @@ def main():
     cols = fsr.get("/api/3/workflow_collections", params={"name$like": f"{COLLECTION_PREFIX}%", "$limit": 10})
     newest = sorted(cols["hydra:member"], key=lambda x: x["name"])
     check(newest, "sample collection not installed")
-    wfs = fsr.get("/api/3/workflows", params={"collection": newest[-1]["@id"], "$limit": 100,
-                                              "$export": "false", "$fields": "name,uuid"})
+    wfs = fsr.get(
+        "/api/3/workflows",
+        params={"collection": newest[-1]["@id"], "$limit": 100, "$export": "false", "$fields": "name,uuid"},
+    )
     c.uuids = {w["name"]: w["uuid"] for w in wfs["hydra:member"]}
     print(f"collection {newest[-1]['name']}: {len(c.uuids)} playbooks", flush=True)
     only = {x.strip() for x in a.only.split(",")} if a.only else None
