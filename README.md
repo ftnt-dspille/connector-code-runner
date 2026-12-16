@@ -41,6 +41,12 @@ tests/                   # pytest, off-box (FSR module stubbed in conftest)
 `params` (from the `input` argument) and `config` in scope. A top-level
 `return <value>` sets `code_output`. Plus `check_health` (runs a trivial snippet).
 
+The operation declares an `output_schema` taken from a real response captured on
+a live FortiSOAR 8.0.1 box (the operation was executed there through the
+integration service): the step result is `{"code_output": <what the snippet
+returned>}`, and the schema shows one such real response. `code_output` itself is
+whatever the snippet returns — dicts, lists and scalars all arrive as-is.
+
 ## Snippet contract
 
 * `params` — dict of the operation's `input` argument (access as `params['key']`).
@@ -65,3 +71,29 @@ tar --exclude='__pycache__' --exclude='*.pyc' -czf code-runner.tgz code-runner
 Import `code-runner.tgz` via **Content Hub → Manage Connectors → Import**.
 Pushing a `v*` tag builds and attaches the tarball to a GitHub Release (see
 `.github/workflows/release.yml`).
+
+## Sample playbook collection
+
+`playbooks/playbooks.json` (built from `playbooks/playbooks.yaml` with `fsrpb`)
+installs as the collection "Sample - Code Runner (Unrestricted) - 1.0.3". It holds
+five use-case playbooks, each chaining several Run Python steps with decisions
+between them and ending in a plain-language summary:
+
+- **Triage: Validate, Score and Escalate Event** — validate an event posted as
+  JSON text (required fields, types, score range), score it, and open an alert
+  only when the top score reaches the threshold.
+- **Enrich: Classify and Prioritise Indicators** — drop duplicates from a batch
+  of indicators and split it into block candidates and items to review.
+- **Parse: Extract Indicators from Raw Text** — pull URLs, e-mails, hashes,
+  IPv4 addresses (public vs internal RFC1918) and domains out of raw text, then
+  turn them into one row per indicator ready for the Indicators module.
+- **Evidence: Package Findings as a Hashed CSV** — write findings to a CSV on
+  the FortiSOAR node, read it back, compare the SHA256, and remove the file
+  (the filesystem access the unrestricted runner exists for).
+- **Queue: Rank Alert Backlog by SLA Breach** — age each open alert against a
+  severity SLA and rank breached, at-risk and healthy work.
+
+The 1.0.3 package was live-verified on a FortiSOAR 8.0.1 box: all five sample
+playbooks imported and ran to completion there (recorded in the item's `tested`
+entry), and the snippets behind them were each executed through the integration
+service while the output schema was captured.

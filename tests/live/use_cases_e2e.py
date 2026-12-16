@@ -73,6 +73,11 @@ def expected_event(payload, threshold):
     }
 
 
+# Same definition as the Enrich snippet: RFC1918, loopback and link-local are internal; the
+# RFC 5737 documentation ranges are not (Python's is_private wrongly counts them).
+INTERNAL_NETS = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+
+
 def classify(text):
     """Separate implementation of the indicator classes, used to check the playbook's counts."""
     seen, out = set(), {"total": 0, "dups": 0, "public": [], "sha": [], "domains": [], "review": []}
@@ -95,7 +100,9 @@ def classify(text):
         else:
             try:
                 ip = ipaddress.IPv4Address(k)
-                (out["review"] if (ip.is_private or ip.is_loopback) else out["public"]).append(k)
+                nets = (ipaddress.ip_network(n) for n in INTERNAL_NETS)
+                internal = ip.is_loopback or ip.is_link_local or any(ip in n for n in nets)
+                (out["review"] if internal else out["public"]).append(k)
                 continue
             except ValueError:
                 pass
@@ -180,7 +187,7 @@ def c_triage_not_json(c):
 
 
 INDICATORS = (
-    "8.8.8.8\n192.0.2.5\nexample-bad.test\nhttps://example-bad.test/x\n"
+    "8.8.8.8\n192.0.2.5\n10.1.2.3\nexample-bad.test\nhttps://example-bad.test/x\n"
     + "ab" * 32
     + "\n8.8.8.8\n# comment\n"
 )
@@ -203,7 +210,7 @@ def c_enrich_block(c):
 
 
 def c_enrich_nothing(c):
-    text = "192.0.2.5\nhttps://x.test/a\n"
+    text = "10.1.2.3\nhttps://x.test/a\n"
     exp = classify(text)
     r, s = c.run("Enrich: Classify and Prioritise Indicators", indicators=text)
     t = text_of(s)
