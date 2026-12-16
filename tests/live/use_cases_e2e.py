@@ -100,7 +100,8 @@ def classify(text):
         else:
             try:
                 ip = ipaddress.IPv4Address(k)
-                internal = ip.is_loopback or ip.is_link_local or any(ip in ipaddress.ip_network(n) for n in INTERNAL_NETS)
+                nets = (ipaddress.ip_network(n) for n in INTERNAL_NETS)
+                internal = ip.is_loopback or ip.is_link_local or any(ip in n for n in nets)
                 (out["review"] if internal else out["public"]).append(k)
                 continue
             except ValueError:
